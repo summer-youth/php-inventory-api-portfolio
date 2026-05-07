@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory API — Swagger UI</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+  <style>
+    /* ── Layout ── */
+    html { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: inherit; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+    }
+
+    /* ── Top bar ── */
+    #topbar {
+      background: #1a202c;
+      color: #fff;
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+
+    #topbar svg {
+      flex-shrink: 0;
+    }
+
+    #topbar h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    #topbar span.badge {
+      margin-left: auto;
+      background: #38a169;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* ── Swagger UI overrides ── */
+    .swagger-ui .topbar { display: none; }
+
+    .swagger-ui .info {
+      margin: 28px 0 12px;
+    }
+
+    .swagger-ui .info .title {
+      font-size: 2rem;
+    }
+
+    #swagger-ui {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px 60px;
+    }
+
+    /* Tag colour accents */
+    .swagger-ui .opblock-tag {
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .swagger-ui .opblock.opblock-get    { border-color: #3182ce; background: #ebf8ff; }
+    .swagger-ui .opblock.opblock-post   { border-color: #38a169; background: #f0fff4; }
+    .swagger-ui .opblock.opblock-put    { border-color: #d69e2e; background: #fffff0; }
+    .swagger-ui .opblock.opblock-delete { border-color: #e53e3e; background: #fff5f5; }
+
+    .swagger-ui .opblock.opblock-get    .opblock-summary-method { background: #3182ce; }
+    .swagger-ui .opblock.opblock-post   .opblock-summary-method { background: #38a169; }
+    .swagger-ui .opblock.opblock-put    .opblock-summary-method { background: #d69e2e; }
+    .swagger-ui .opblock.opblock-delete .opblock-summary-method { background: #e53e3e; }
+  </style>
+</head>
+<body>
+
+  <!-- Top bar -->
+  <div id="topbar">
+    <!-- Box icon -->
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none"
+         stroke="#68d391" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8
+               a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+      <line x1="12" y1="22.08" x2="12" y2="12"/>
+    </svg>
+    <h1>Inventory Management API</h1>
+    <span class="badge">OpenAPI 3.0</span>
+  </div>
+
+  <!-- Swagger UI mount point -->
+  <div id="swagger-ui"></div>
+
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = () => {
+      SwaggerUIBundle({
+        url: "/openapi.yaml",          // served by PHP built-in server
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset,
+        ],
+        plugins: [
+          SwaggerUIBundle.plugins.DownloadUrl,
+        ],
+        layout: "StandaloneLayout",
+        defaultModelsExpandDepth: 1,
+        defaultModelExpandDepth: 2,
+        docExpansion: "list",           // 엔드포인트 목록만 펼침, 상세는 클릭
+        filter: true,                   // 상단 검색 필터 활성화
+        tryItOutEnabled: true,          // Try it out 기본 활성화
+        requestInterceptor: (req) => {
+          // 로컬 서버 요청 시 Content-Type 자동 보정
+          if (!req.headers["Content-Type"]) {
+            req.headers["Content-Type"] = "application/json";
+          }
+          return req;
+        },
+      });
+    };
+  </script>
+</body>
+</html>

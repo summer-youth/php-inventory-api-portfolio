@@ -1,0 +1,15 @@
+# Environment / credentials
+config/database.local.php
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# PHP error logs
+*.log

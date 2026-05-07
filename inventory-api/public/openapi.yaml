@@ -1,0 +1,516 @@
+openapi: 3.0.3
+
+info:
+  title: Inventory Management API
+  description: |
+    바닐라 PHP로 구현한 재고 관리 REST API입니다.
+    - 상품(Product) CRUD
+    - 재고(Inventory) 조정 및 이력 조회
+    - 재고 부족 시 422 응답
+  version: 1.0.0
+  contact:
+    name: Inventory API
+
+servers:
+  - url: http://localhost:8080
+    description: 로컬 개발 서버 (php -S localhost:8080 -t public)
+
+tags:
+  - name: Products
+    description: 상품 관리
+  - name: Inventory
+    description: 재고 관리
+
+# =============================================================================
+# Paths
+# =============================================================================
+paths:
+
+  # ---------------------------------------------------------------------------
+  # Products
+  # ---------------------------------------------------------------------------
+  /products:
+    get:
+      tags: [Products]
+      summary: 상품 목록 조회
+      operationId: listProducts
+      responses:
+        "200":
+          description: 상품 목록
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+              example:
+                data:
+                  - id: 1
+                    name: Widget Pro
+                    sku: WGT-001
+                    price: "29.99"
+                    created_at: "2026-05-06 10:00:00"
+                  - id: 2
+                    name: Gadget Mini
+                    sku: GDG-002
+                    price: "14.50"
+                    created_at: "2026-05-06 10:05:00"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    post:
+      tags: [Products]
+      summary: 상품 생성
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+            example:
+              name: Widget Pro
+              sku: WGT-001
+              price: 29.99
+      responses:
+        "201":
+          description: 생성된 상품
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+              example:
+                data:
+                  id: 1
+                  name: Widget Pro
+                  sku: WGT-001
+                  price: "29.99"
+                  created_at: "2026-05-06 10:00:00"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+
+    get:
+      tags: [Products]
+      summary: 상품 단건 조회
+      operationId: getProduct
+      responses:
+        "200":
+          description: 상품 정보
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+              example:
+                data:
+                  id: 1
+                  name: Widget Pro
+                  sku: WGT-001
+                  price: "29.99"
+                  created_at: "2026-05-06 10:00:00"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    put:
+      tags: [Products]
+      summary: 상품 수정 (부분 업데이트 가능)
+      operationId: updateProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+            example:
+              price: 24.99
+      responses:
+        "200":
+          description: 수정된 상품
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+              example:
+                data:
+                  id: 1
+                  name: Widget Pro
+                  sku: WGT-001
+                  price: "24.99"
+                  created_at: "2026-05-06 10:00:00"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    delete:
+      tags: [Products]
+      summary: 상품 삭제
+      description: 상품을 삭제합니다. 관련 재고(inventory) 및 이력(stock_logs)도 함께 삭제됩니다.
+      operationId: deleteProduct
+      responses:
+        "204":
+          description: 삭제 성공 (본문 없음)
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  # ---------------------------------------------------------------------------
+  # Inventory
+  # ---------------------------------------------------------------------------
+  /products/{id}/inventory:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+
+    get:
+      tags: [Inventory]
+      summary: 현재 재고 조회
+      operationId: getInventory
+      responses:
+        "200":
+          description: 현재 재고 수량
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryResponse"
+              example:
+                data:
+                  product_id: 1
+                  quantity: 100
+                  updated_at: "2026-05-06 11:00:00"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    put:
+      tags: [Inventory]
+      summary: 재고 조정
+      description: |
+        `change` 값이 **양수**이면 재고를 추가하고, **음수**이면 재고를 차감합니다.
+
+        차감 후 재고가 0 미만이 되면 **422 Insufficient stock** 을 반환합니다.
+        모든 조정은 `stock_logs`에 자동으로 기록됩니다.
+      operationId: adjustInventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryAdjustInput"
+            examples:
+              add_stock:
+                summary: 재고 추가
+                value:
+                  change: 50
+                  reason: 초기 입고
+              remove_stock:
+                summary: 재고 차감
+                value:
+                  change: -10
+                  reason: "판매 주문 #42"
+      responses:
+        "200":
+          description: 조정 후 재고 정보
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryResponse"
+              example:
+                data:
+                  product_id: 1
+                  quantity: 40
+                  updated_at: "2026-05-06 12:00:00"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: 재고 부족 또는 입력값 오류
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                insufficient_stock:
+                  summary: 재고 부족
+                  value:
+                    error: Insufficient stock
+                validation_error:
+                  summary: 입력값 오류
+                  value:
+                    error: Validation failed
+                    errors:
+                      change: The change field must be a whole number (positive to add stock, negative to remove)
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /products/{id}/inventory/history:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+
+    get:
+      tags: [Inventory]
+      summary: 재고 변경 이력 조회
+      description: 해당 상품의 모든 재고 변경 이력을 최신순으로 반환합니다.
+      operationId: getInventoryHistory
+      responses:
+        "200":
+          description: 재고 변경 이력 목록
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockLogListResponse"
+              example:
+                data:
+                  - id: 2
+                    product_id: 1
+                    change: -10
+                    reason: "판매 주문 #42"
+                    created_at: "2026-05-06 12:00:00"
+                  - id: 1
+                    product_id: 1
+                    change: 50
+                    reason: 초기 입고
+                    created_at: "2026-05-06 11:00:00"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+# =============================================================================
+# Components
+# =============================================================================
+components:
+
+  # ---------------------------------------------------------------------------
+  # Parameters
+  # ---------------------------------------------------------------------------
+  parameters:
+    ProductId:
+      name: id
+      in: path
+      required: true
+      description: 상품 ID (양의 정수)
+      schema:
+        type: integer
+        minimum: 1
+        example: 1
+
+  # ---------------------------------------------------------------------------
+  # Schemas
+  # ---------------------------------------------------------------------------
+  schemas:
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Widget Pro
+        sku:
+          type: string
+          example: WGT-001
+        price:
+          type: string
+          description: DECIMAL(10,2) — MySQL이 문자열로 반환
+          example: "29.99"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-05-06 10:00:00"
+
+    ProductInput:
+      type: object
+      required: [name, sku, price]
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: Widget Pro
+        sku:
+          type: string
+          maxLength: 100
+          pattern: '^[A-Za-z0-9\-_]+$'
+          example: WGT-001
+        price:
+          type: number
+          format: float
+          minimum: 0
+          example: 29.99
+
+    ProductUpdate:
+      type: object
+      description: 변경할 필드만 포함하면 됩니다 (부분 업데이트).
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: Widget Pro v2
+        sku:
+          type: string
+          maxLength: 100
+          pattern: '^[A-Za-z0-9\-_]+$'
+          example: WGT-001-V2
+        price:
+          type: number
+          format: float
+          minimum: 0
+          example: 24.99
+
+    Inventory:
+      type: object
+      properties:
+        product_id:
+          type: integer
+          example: 1
+        quantity:
+          type: integer
+          minimum: 0
+          example: 100
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-05-06 11:00:00"
+
+    InventoryAdjustInput:
+      type: object
+      required: [change]
+      properties:
+        change:
+          type: integer
+          description: 재고 변경량. 양수 = 추가, 음수 = 차감. 0 불가.
+          example: -10
+        reason:
+          type: string
+          maxLength: 500
+          description: 변경 사유 (선택)
+          example: "판매 주문 #42"
+
+    StockLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 2
+        product_id:
+          type: integer
+          example: 1
+        change:
+          type: integer
+          description: 양수 = 입고, 음수 = 출고
+          example: -10
+        reason:
+          type: string
+          example: "판매 주문 #42"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-05-06 12:00:00"
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Resource not found
+        errors:
+          type: object
+          description: 필드별 검증 오류 (422 응답 시에만 포함)
+          additionalProperties:
+            type: string
+          example:
+            name: Name is required and must be a non-empty string
+            price: Price must be zero or greater
+
+    # Wrapper responses
+    ProductResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/Product"
+
+    ProductListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+
+    InventoryResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/Inventory"
+
+    StockLogListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockLog"
+
+  # ---------------------------------------------------------------------------
+  # Reusable responses
+  # ---------------------------------------------------------------------------
+  responses:
+
+    BadRequest:
+      description: 잘못된 요청 (유효하지 않은 ID, JSON 파싱 실패 등)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: Request body must be valid JSON
+
+    NotFound:
+      description: 리소스를 찾을 수 없음
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: Product with id 99 not found
+
+    ValidationError:
+      description: 입력값 검증 오류 또는 비즈니스 규칙 위반
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: Validation failed
+            errors:
+              sku: SKU already exists
+
+    InternalError:
+      description: 서버 내부 오류
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: Internal server error
+            message: "SQLSTATE[42S02]: Base table or view not found"
